@@ -1,0 +1,94 @@
+# ---------------------------
+# GROVER-ClinTox FINAL (Pretty Output + File)
+# ---------------------------
+
+from ersilia import ErsiliaModel
+import pandas as pd
+import time
+
+MODEL_ID = "eos6fza"
+
+# ---------------------------
+# Step 1: Load Model
+# ---------------------------
+model = ErsiliaModel(MODEL_ID)
+
+# ---------------------------
+# Step 2: Serve Model
+# ---------------------------
+print("🚀 Serving model...")
+model.serve()
+time.sleep(10)
+print("✅ Model is ready")
+
+# ---------------------------
+# Step 3: Define Molecules
+# ---------------------------
+molecules = [
+    ("Ethanol", "CCO"),
+    ("Triethylamine", "CCN(CC)CC"),
+    ("Aspirin", "CC(=O)OC1=CC=CC=C1C(=O)O"),
+    ("Nicotine", "CN1CCC[C@H]1c2cccnc2")
+]
+
+input_df = pd.DataFrame(molecules, columns=["Molecule_Name", "SMILES"])
+
+# Save input CSV (only smiles needed)
+input_file = "input.csv"
+input_df[["SMILES"]].rename(columns={"SMILES": "smiles"}).to_csv(input_file, index=False)
+
+print(f"📁 Input file created: {input_file}")
+
+# ---------------------------
+# Step 4: Run Model
+# ---------------------------
+raw_output_file = "output_raw.csv"
+model.run(input=input_file, output=raw_output_file)
+
+print(f"📁 Raw output file created: {raw_output_file}")
+
+# ---------------------------
+# Step 5: Close Model
+# ---------------------------
+model.close()
+print("🛑 Model stopped")
+
+# ---------------------------
+# Step 6: Load + Clean Output
+# ---------------------------
+output_df = pd.read_csv(raw_output_file)
+
+# Rename columns for clarity
+output_df = output_df.rename(columns={
+    "input": "SMILES",
+    "fda_approved": "FDA_Approval_Probability",
+    "ct_tox": "Toxicity_Probability"
+})
+
+# Merge with names
+final_df = pd.merge(input_df, output_df, on="SMILES")
+
+# Round values
+final_df["FDA_Approval_Probability"] = final_df["FDA_Approval_Probability"].round(3)
+final_df["Toxicity_Probability"] = final_df["Toxicity_Probability"].round(3)
+
+# ---------------------------
+# Step 7: Pretty Console Output
+# ---------------------------
+print("\n🧪 GROVER-ClinTox Predictions")
+print("="*60)
+
+for _, row in final_df.iterrows():
+    print(f"\n🔬 Molecule: {row['Molecule_Name']}")
+    print(f"   SMILES: {row['SMILES']}")
+    print(f"   ⚠️ Toxicity Probability: {row['Toxicity_Probability']}")
+    print(f"   💊 FDA Approval Probability: {row['FDA_Approval_Probability']}")
+    print("-"*60)
+
+# ---------------------------
+# Step 8: Save Final Pretty Output
+# ---------------------------
+final_output_file = "final_results.csv"
+final_df.to_csv(final_output_file, index=False)
+
+print(f"\n📁 Final clean output saved: {final_output_file}")
